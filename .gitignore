@@ -1,0 +1,4 @@
+target/
+**/*.rs.bk
+/tokplan.exe
+proxmox-jobs.sqlite3*

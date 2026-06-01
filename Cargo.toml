@@ -1,0 +1,27 @@
+[package]
+name = "token-planner"
+version = "0.1.0"
+edition = "2021"
+description = "Ultimate observability for Claude Max/Pro usage — reads the exact account-wide usage number Anthropic reports and shows whether you're on schedule for the week."
+
+[lib]
+name = "token_planner"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tokplan"
+path = "src/main.rs"
+
+[dependencies]
+ureq = { version = "2", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+# Optimize for a small, light single-binary — matches the "always-on, low-RAM" goal.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

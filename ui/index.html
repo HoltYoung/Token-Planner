@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Token Planner</title>
+<style>
+  :root {
+    --accent: #43d17a;
+    --accent-dim: #43d17a44;
+    --bg: rgba(18, 20, 26, 0.80);
+    --fg: #e7e9ee;
+    --muted: #8b909c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: transparent;
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--fg);
+    user-select: none;
+    cursor: default;
+  }
+  .widget {
+    height: 100vh; width: 100vw;
+    background: var(--bg);
+    border: 1px solid var(--accent-dim);
+    border-left: 3px solid var(--accent);
+    border-radius: 12px;
+    backdrop-filter: blur(9px);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.03) inset;
+    padding: 10px 12px;
+    position: relative;
+  }
+  .toggle {
+    position: absolute; top: 6px; right: 8px;
+    width: 18px; height: 18px; line-height: 16px; text-align: center;
+    border: none; background: transparent; color: var(--muted);
+    font-size: 12px; cursor: pointer; border-radius: 4px;
+  }
+  .toggle:hover { background: rgba(255,255,255,0.08); color: var(--fg); }
+  .pace.hot { color: #ff6b6b; }
+  .pace.cool { color: #4aa3ff; }
+  .pace.on  { color: #43d17a; }
+
+  /* ---- collapsed ---- */
+  .collapsed .label { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); font-weight: 600; }
+  .collapsed .bignum { font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .collapsed .bignum .unit { font-size: 16px; font-weight: 600; opacity: 0.8; margin-left: 1px; }
+  .collapsed .subline { font-size: 11.5px; margin-top: 3px; font-weight: 600; }
+  .collapsed .subline2 { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .collapsed .subline2 b { color: var(--fg); font-weight: 600; }
+
+  /* ---- expanded ---- */
+  .head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10px; letter-spacing: 1.2px; color: var(--muted); font-weight: 700;
+    margin-bottom: 6px; padding-right: 22px; /* clear the collapse button */
+  }
+  .head .muted { letter-spacing: 0; font-weight: 400; }
+  .charttitle { font-size: 9px; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+  #trend { width: 100%; display: block; }
+  .midrow { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  #donut { flex: 0 0 auto; }
+  .stats { flex: 1 1 auto; font-size: 11px; line-height: 1.55; }
+  .stats .row { display: flex; justify-content: space-between; }
+  .stats b { color: var(--fg); font-weight: 600; }
+  .stats .k { color: var(--muted); }
+  .exh { font-size: 10.5px; color: #ff6b6b; margin-top: 3px; }
+  .burn { font-size: 10.5px; color: var(--muted); margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); }
+  .burn .blabel2 { display: block; letter-spacing: 1px; font-weight: 700; font-size: 9.5px; margin-bottom: 3px; }
+  .burn b { color: var(--fg); font-weight: 600; }
+  .err { font-size: 10px; color: #ffb454; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="widget" id="widget">
+    <button class="toggle" id="toggle" title="Expand / collapse">▾</button>
+
+    <div class="collapsed" id="collapsed">
+      <div class="label">WEEKLY</div>
+      <div class="bignum"><span id="wkpct">--</span><span class="unit">%</span></div>
+      <div class="subline"><span id="pacetext" class="pace">connecting…</span></div>
+      <div class="subline2">on-pace <b id="wkideal">--</b>% · 5h <b id="fhpct">--</b>%</div>
+    </div>
+
+    <div class="expanded" id="expanded" hidden>
+      <div class="head"><span>TOKEN PLANNER</span><span class="muted" id="fetched"></span></div>
+      <div class="charttitle">WEEKLY TREND vs PACE</div>
+      <canvas id="trend" height="130"></canvas>
+      <div class="midrow">
+        <canvas id="donut" width="92" height="92"></canvas>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="burn" id="burn" hidden></div>
+      <div class="err" id="errline" hidden></div>
+    </div>
+  </div>
+
+<script>
+  const { listen } = window.__TAURI__.event;
+  const { invoke } = window.__TAURI__.core;
+  const { getCurrentWindow } = window.__TAURI__.window;
+
+  const ACCENT = { hot: "#ff6b6b", on: "#43d17a", cool: "#4aa3ff" };
+  const PACE_WORD = { hot: "over pace", on: "on pace", cool: "under pace" };
+
+  let expanded = false;
+  let last = null;
+  const el = (id) => document.getElementById(id);
+
+  // drag: single press-and-move anywhere except the toggle
+  el("widget").addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest("#toggle")) return;
+    getCurrentWindow().startDragging();
+  });
+
+  function applyExpanded() {
+    el("collapsed").hidden = expanded;
+    el("expanded").hidden = !expanded;
+    el("toggle").textContent = expanded ? "▴" : "▾";
+  }
+
+  el("toggle").addEventListener("click", async (e) => {
+    e.stopPropagation();
+    expanded = !expanded;
+    applyExpanded();
+    try { await invoke("set_expanded", { expanded }); } catch (_) {}
+    if (expanded && last) requestAnimationFrame(() => render(last));
+  });
+
+  function weeklyStatus(s) {
+    const wk = (s.buckets || []).find((b) => b.key === "weekly");
+    return (wk && wk.status) || s.weekly_status || "on";
+  }
+  function accentFor(s) {
+    return s.stale ? "#8b909c" : (ACCENT[weeklyStatus(s)] || ACCENT.on);
+  }
+
+  function setAccent(s) {
+    const c = accentFor(s);
+    document.documentElement.style.setProperty("--accent", c);
+    document.documentElement.style.setProperty("--accent-dim", c + "44");
+  }
+
+  // ---- trend line chart: actual utilization curve vs the ideal pace diagonal ----
+  function drawTrend(s) {
+    const cv = el("trend");
+    const W = cv.clientWidth || 330, H = 130;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const x0 = 18, x1 = W - 6, y0 = 8, y1 = H - 14;
+    const yOf = (v) => y1 - (Math.min(100, Math.max(0, v)) / 100) * (y1 - y0);
+
+    // gridlines + y labels
+    ctx.font = "9px 'Segoe UI'"; ctx.textBaseline = "middle";
+    [0, 25, 50, 75, 100].forEach((g) => {
+      const y = yOf(g);
+      ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.30)"; ctx.textAlign = "right";
+      ctx.fillText(g, x0 - 3, y);
+    });
+
+    const ws = s.weekly_window_start, wr = s.weekly_reset, now = s.now;
+    if (!ws || !wr || wr <= ws) {
+      ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.textAlign = "center";
+      ctx.fillText("waiting for data…", W / 2, H / 2);
+      return;
+    }
+    const xOf = (t) => x0 + ((t - ws) / (wr - ws)) * (x1 - x0);
+
+    // ideal pace diagonal (0 -> 100 across the week)
+    ctx.strokeStyle = "rgba(255,255,255,0.32)"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(xOf(ws), yOf(0)); ctx.lineTo(xOf(wr), yOf(100)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // "now" marker
+    if (now) {
+      const xn = xOf(now);
+      ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xn, y0); ctx.lineTo(xn, y1); ctx.stroke();
+    }
+
+    // actual curve
+    const pts = (s.series || []).filter((p) => p[0] >= ws && p[0] <= wr);
+    const col = accentFor(s);
+    if (pts.length >= 2) {
+      // soft fill
+      ctx.beginPath();
+      ctx.moveTo(xOf(pts[0][0]), y1);
+      pts.forEach((p) => ctx.lineTo(xOf(p[0]), yOf(p[1])));
+      ctx.lineTo(xOf(pts[pts.length - 1][0]), y1);
+      ctx.closePath();
+      ctx.fillStyle = col + "22"; ctx.fill();
+      // line
+      ctx.beginPath();
+      pts.forEach((p, i) => { const x = xOf(p[0]), y = yOf(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+      // head dot
+      const lp = pts[pts.length - 1];
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(xOf(lp[0]), yOf(lp[1]), 3, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.textAlign = "center";
+      ctx.fillText("collecting trend…", W / 2, H / 2 + 18);
+    }
+  }
+
+  // ---- donut for current weekly % ----
+  function drawDonut(pct, color) {
+    const cv = el("donut");
+    const size = 92, dpr = window.devicePixelRatio || 1;
+    cv.width = size * dpr; cv.height = size * dpr;
+    cv.style.width = size + "px"; cv.style.height = size + "px";
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    const cx = size / 2, cy = size / 2, r = size / 2 - 9, lw = 9;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.lineWidth = lw; ctx.strokeStyle = "rgba(255,255,255,0.10)"; ctx.stroke();
+    const start = -Math.PI / 2;
+    const end = start + Math.PI * 2 * Math.min(1, Math.max(0, (pct || 0) / 100));
+    ctx.beginPath(); ctx.arc(cx, cy, r, start, end);
+    ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.lineCap = "round"; ctx.stroke();
+    ctx.fillStyle = color; ctx.font = "700 22px 'Segoe UI'"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(Math.round(pct || 0) + "%", cx, cy - 5);
+    ctx.fillStyle = "rgba(255,255,255,0.45)"; ctx.font = "9px 'Segoe UI'";
+    ctx.fillText("WEEKLY", cx, cy + 12);
+  }
+
+  function render(s) {
+    if (!s) return;
+    last = s;
+    setAccent(s);
+    const buckets = s.buckets || [];
+    const wk = buckets.find((b) => b.key === "weekly");
+    const fh = buckets.find((b) => b.key === "five_hour");
+    const sn = buckets.find((b) => b.key === "sonnet");
+    const op = buckets.find((b) => b.key === "opus");
+    const status = weeklyStatus(s);
+
+    // collapsed
+    const wkUtil = wk ? wk.util : s.weekly_pct;
+    el("wkpct").textContent = wkUtil == null ? "--" : Math.round(wkUtil);
+    el("wkideal").textContent = wk ? Math.round(wk.ideal) : "--";
+    el("fhpct").textContent = (fh ? fh.util : s.five_pct) == null ? "--" : Math.round(fh ? fh.util : s.five_pct);
+    const pt = el("pacetext"); pt.className = "pace " + status;
+    pt.textContent = (wkUtil == null && !s.ok) ? (s.error || "no data")
+      : (PACE_WORD[status] || "—") + (s.stale ? " (stale)" : "");
+
+    // expanded (only draw when visible — canvas needs layout width)
+    if (expanded) {
+      el("fetched").textContent = (s.stale ? "stale " : "") + (s.fetched || "");
+      drawTrend(s);
+      drawDonut(wkUtil, accentFor(s));
+
+      const rows = [];
+      if (wk) rows.push(['<span class="k">on-pace</span>', '<b>' + Math.round(wk.ideal) + '%</b> &nbsp; <span class="pace ' + wk.status + '">' + (wk.delta>0?'+':'') + Math.round(wk.delta) + '%</span>']);
+      if (wk) rows.push(['<span class="k">weekly resets</span>', '<b>' + wk.resets_in + '</b>']);
+      if (fh) rows.push(['<span class="k">5-hour</span>', '<b>' + Math.round(fh.util) + '%</b> <span class="k">· ' + fh.resets_in + '</span>']);
+      if (sn) rows.push(['<span class="k">Sonnet wk</span>', '<b>' + Math.round(sn.util) + '%</b>']);
+      if (op) rows.push(['<span class="k">Opus wk</span>', '<b>' + Math.round(op.util) + '%</b>']);
+      el("stats").innerHTML = rows.map(r => '<div class="row">' + r[0] + '<span>' + r[1] + '</span></div>').join("")
+        + (wk && wk.exhaustion ? '<div class="exh">⚠ 100% by ' + wk.exhaustion + '</div>' : '');
+
+      const burnEl = el("burn"); burnEl.hidden = false;
+      const bn = s.burn;
+      if (bn && (bn.m15 != null || bn.m30 != null || bn.m60 != null)) {
+        const f = (v) => (v == null ? "…" : "+" + v.toFixed(1) + "%");
+        burnEl.innerHTML = '<span class="blabel2">WEEKLY BURNED</span>'
+          + "15m <b>" + f(bn.m15) + "</b> · 30m <b>" + f(bn.m30) + "</b> · 1h <b>" + f(bn.m60) + "</b>";
+      } else {
+        burnEl.innerHTML = '<span class="blabel2">WEEKLY BURNED</span><span style="opacity:.7">collecting…</span>';
+      }
+
+      const errEl = el("errline");
+      if (s.error) { errEl.hidden = false; errEl.textContent = s.error; }
+      else { errEl.hidden = true; }
+    }
+  }
+
+  listen("usage", (e) => render(e.payload));
+  window.addEventListener("resize", () => { if (expanded && last) render(last); });
+  applyExpanded();
+</script>
+</body>
+</html>
