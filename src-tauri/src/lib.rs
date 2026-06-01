@@ -292,7 +292,10 @@ pub fn run() {
         .setup(move |app| {
             let win = app.get_webview_window("main").expect("main window");
 
-            // Start ghosted (click-through) until the cursor reaches it.
+            // Start ghosted (click-through) until the cursor reaches it. Windows
+            // only — hover-ghosting is wired up there; other platforms stay
+            // interactive so the overlay remains clickable/draggable.
+            #[cfg(windows)]
             let _ = win.set_ignore_cursor_events(true);
 
             // Park it in the top-right corner.

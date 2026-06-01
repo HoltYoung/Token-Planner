@@ -1,0 +1,54 @@
+name: release
+
+# Build signed-less installers for macOS (arm64 + Intel) and Windows whenever a
+# version tag is pushed, and attach them to the GitHub Release for that tag.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest      # Apple Silicon
+            target: aarch64-apple-darwin
+          - platform: macos-13          # Intel
+            target: x86_64-apple-darwin
+          - platform: windows-latest
+            target: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Build & release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Token Planner ${{ github.ref_name }}"
+          releaseBody: |
+            Download the build for your platform below.
+
+            - **macOS** (`.dmg`): unsigned — first launch, right-click the app and choose **Open** (or `xattr -dr com.apple.quarantine "/Applications/Token Planner.app"`). Or use the one-line installer in the README to build from source (no Gatekeeper prompt).
+            - **Windows** (`-setup.exe`): run the installer.
+
+            Requires Claude Code installed and logged in on the machine.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }}

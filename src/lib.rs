@@ -95,20 +95,53 @@ pub fn credentials_path() -> PathBuf {
     config_dir().join(".credentials.json")
 }
 
-/// Read the current OAuth access token. The token rotates (~every 8h via the
-/// Claude Code daemon), so callers should call this fresh on every poll rather
-/// than caching the result.
-pub fn read_access_token() -> Result<String, String> {
-    let path = credentials_path();
-    let s = fs::read_to_string(&path)
-        .map_err(|e| format!("cannot read {}: {}", path.display(), e))?;
-    let v: serde_json::Value =
-        serde_json::from_str(&s).map_err(|e| format!("cannot parse credentials json: {e}"))?;
+fn parse_token(s: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(s.trim()).ok()?;
     v.get("claudeAiOauth")
         .and_then(|o| o.get("accessToken"))
         .and_then(|t| t.as_str())
         .map(|t| t.to_string())
-        .ok_or_else(|| "claudeAiOauth.accessToken not found in credentials file".to_string())
+}
+
+/// On macOS, Claude Code stores the credential in the login Keychain rather than
+/// a file. Read it through the `security` CLI.
+#[cfg(target_os = "macos")]
+fn read_token_macos_keychain() -> Option<String> {
+    let out = std::process::Command::new("security")
+        .args(["find-generic-password", "-s", "Claude Code-credentials", "-w"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    parse_token(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// Read the current OAuth access token. Tries `~/.claude/.credentials.json` first
+/// (Windows/Linux and some macOS setups), then the macOS Keychain. The token
+/// rotates (~every 8h), so call this fresh on every poll rather than caching it.
+pub fn read_access_token() -> Result<String, String> {
+    let path = credentials_path();
+    if let Ok(s) = fs::read_to_string(&path) {
+        if let Some(tok) = parse_token(&s) {
+            return Ok(tok);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(tok) = read_token_macos_keychain() {
+            return Ok(tok);
+        }
+        return Err(format!(
+            "no Claude credential found ({} missing and Keychain 'Claude Code-credentials' empty) — is Claude Code logged in?",
+            path.display()
+        ));
+    }
+    #[cfg(not(target_os = "macos"))]
+    Err(format!(
+        "cannot read {} — is Claude Code logged in on this machine?",
+        path.display()
+    ))
 }
 
 // ---------------------------------------------------------------------------

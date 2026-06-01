@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-555" />
   <img alt="Built with Rust" src="https://img.shields.io/badge/engine-Rust-CE412B?logo=rust" />
   <img alt="Built with Tauri" src="https://img.shields.io/badge/overlay-Tauri%20v2-24C8DB?logo=tauri" />
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" />
@@ -42,22 +42,35 @@ It reads the **exact account‑wide number Anthropic reports** (the same figure 
 
 ## Install
 
-### Option A — prebuilt (recommended)
-Download the latest `tokplan-overlay.exe` (and optional `tokplan.exe` CLI) from the [Releases](../../releases) page and run it. Requires Windows 10/11 (WebView2 is preinstalled on Windows 11).
+> **Requires [Claude Code](https://claude.ai/code) installed and logged in** on the machine — Token Planner reads your local credential to fetch *your own* usage. Nothing else leaves your computer.
 
-### Option B — build from source
-Prerequisites: [Rust](https://rustup.rs), and on Windows the WebView2 runtime (preinstalled on Win 11).
+### macOS / Linux — one command
+Builds from source and launches it (and on macOS sets it to start at login). Nothing to download, no Gatekeeper prompt:
 
 ```sh
-# CLI (engine readout)
-cargo build --release                                   # -> target/release/tokplan.exe
-
-# Overlay
-cargo build --release --manifest-path src-tauri/Cargo.toml   # -> src-tauri/target/release/app.exe
+curl -fsSL https://raw.githubusercontent.com/HoltYoung/Token-Planner/master/install.sh | bash
 ```
 
-> Token Planner authenticates by reading your local Claude Code credential
-> (`~/.claude/.credentials.json`). You must be logged into Claude Code on this machine.
+It installs Rust for you (and, on macOS, the Xcode Command Line Tools if missing). The first build takes a few minutes; after that it just launches.
+
+### Windows
+Download **`Token Planner_*_x64-setup.exe`** from the [Releases](../../releases) page and run it. (WebView2 is preinstalled on Windows 11.)
+
+### …or just ask Claude Code
+Not comfortable with a terminal? Paste this into Claude Code and let it handle everything:
+
+> **Set up and run this for me:** https://github.com/HoltYoung/Token-Planner
+
+### Prebuilt downloads
+Every [release](../../releases) also ships a macOS `.dmg` (Apple Silicon + Intel) and the Windows installer. The macOS app is **unsigned**, so on first launch right‑click it → **Open** (or `xattr -dr com.apple.quarantine "/Applications/Token Planner.app"`). The one‑command install above avoids this entirely.
+
+### Build manually
+Prerequisites: [Rust](https://rustup.rs); macOS needs Xcode CLT; Linux needs WebKitGTK (`libwebkit2gtk-4.1-dev`); Windows needs WebView2 (preinstalled on Win 11).
+
+```sh
+cargo build --release --manifest-path src-tauri/Cargo.toml   # overlay
+cargo build --release --bin tokplan                          # CLI
+```
 
 ## Usage
 
@@ -80,7 +93,7 @@ tokplan --json          # raw usage JSON
 ## How it works
 
 ```
-~/.claude/.credentials.json ──(OAuth token, re-read each poll)──┐
+Claude Code credential (file on Win/Linux · Keychain on macOS) ─┐
                                                                 ▼
                          GET https://api.anthropic.com/api/oauth/usage
                                                                 │  (authoritative %)
