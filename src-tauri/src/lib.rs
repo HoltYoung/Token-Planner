@@ -18,11 +18,12 @@ use token_planner::{
     FetchError, PaceStatus, Usage,
 };
 
-/// Polling cadence (seconds). Conservative on purpose — the endpoint 429s hard.
-const POLL_SECS: u64 = 90;
+/// Polling cadence (seconds). 60s gives ~per-minute chart ticks; the engine
+/// backs off hard on 429.
+const POLL_SECS: u64 = 60;
 /// Collapsed / expanded logical window sizes.
 const COLLAPSED: (f64, f64) = (236.0, 104.0);
-const EXPANDED: (f64, f64) = (360.0, 444.0);
+const EXPANDED: (f64, f64) = (382.0, 476.0);
 
 struct AppState {
     expanded: Arc<AtomicBool>,
@@ -69,6 +70,7 @@ struct Snapshot {
     weekly_reset: Option<i64>,
     weekly_window_start: Option<i64>,
     series: Vec<(i64, f64)>,
+    series5: Vec<(i64, f64)>,
 }
 
 fn status_str(s: PaceStatus) -> String {
@@ -168,18 +170,26 @@ fn build_snapshot(u: &Usage) -> Snapshot {
         weekly_reset: None,
         weekly_window_start: None,
         series: Vec::new(),
+        series5: Vec::new(),
     }
 }
 
-/// Reduce a long history to at most `max` evenly-spaced points for charting.
-fn downsample(history: &[(i64, f64)], max: usize) -> Vec<(i64, f64)> {
-    if history.len() <= max {
-        return history.to_vec();
+/// Build the chart series: full per-tick resolution for the last 6 hours (so the
+/// stock-style zoomed views are crisp), and ~10-minute resolution for older data
+/// (so the 1W view still has coverage without shipping thousands of points).
+fn build_series(history: &[(i64, f64)], now: i64) -> Vec<(i64, f64)> {
+    let recent_cutoff = now - 6 * 3600;
+    let mut out = Vec::new();
+    let mut last_old = 0i64;
+    for &(t, u) in history {
+        if t >= recent_cutoff {
+            out.push((t, u));
+        } else if t - last_old >= 600 {
+            out.push((t, u));
+            last_old = t;
+        }
     }
-    let step = history.len() as f64 / max as f64;
-    (0..max)
-        .map(|i| history[((i as f64) * step) as usize])
-        .collect()
+    out
 }
 
 /// On any fetch error, re-show the last good snapshot flagged stale (or an empty
@@ -213,20 +223,20 @@ fn data_dir() -> PathBuf {
         .join("TokenPlanner")
 }
 
-/// Load the persisted (epoch_secs, weekly_utilization) samples.
-fn load_history() -> Vec<(i64, f64)> {
-    let p = data_dir().join("history.json");
+/// Load persisted (epoch_secs, utilization) samples from `file`.
+fn load_history(file: &str) -> Vec<(i64, f64)> {
+    let p = data_dir().join(file);
     std::fs::read_to_string(p)
         .ok()
         .and_then(|s| serde_json::from_str::<Vec<(i64, f64)>>(&s).ok())
         .unwrap_or_default()
 }
 
-fn save_history(h: &[(i64, f64)]) {
+fn save_history(file: &str, h: &[(i64, f64)]) {
     let dir = data_dir();
     let _ = std::fs::create_dir_all(&dir);
     if let Ok(s) = serde_json::to_string(h) {
-        let _ = std::fs::write(dir.join("history.json"), s);
+        let _ = std::fs::write(dir.join(file), s);
     }
 }
 
@@ -303,7 +313,8 @@ pub fn run() {
                 thread::spawn(move || {
                     let mut backoff: u64 = 0;
                     let mut last_good: Option<Snapshot> = None;
-                    let mut history: Vec<(i64, f64)> = load_history();
+                    let mut history: Vec<(i64, f64)> = load_history("history.json");
+                    let mut history5: Vec<(i64, f64)> = load_history("history5.json");
                     loop {
                         let snap = match read_access_token() {
                             Err(e) => stale_snapshot(&last_good, format!("token: {e}")),
@@ -321,9 +332,20 @@ pub fn run() {
                                             let drop = history.len() - 4000;
                                             history.drain(0..drop);
                                         }
-                                        save_history(&history);
+                                        save_history("history.json", &history);
                                         s.burn = compute_burn(&history, now, wk);
-                                        s.series = downsample(&history, 200);
+                                        s.series = build_series(&history, now);
+                                    }
+                                    if let Some(fv) = s.five_pct {
+                                        history5.push((now, fv));
+                                        let cutoff = now - 7 * 86_400;
+                                        history5.retain(|(t, _)| *t >= cutoff);
+                                        if history5.len() > 4000 {
+                                            let drop = history5.len() - 4000;
+                                            history5.drain(0..drop);
+                                        }
+                                        save_history("history5.json", &history5);
+                                        s.series5 = build_series(&history5, now);
                                     }
                                     if let Some(b) = &fr.usage.seven_day {
                                         if let Some(r) = token_planner::parse_reset(

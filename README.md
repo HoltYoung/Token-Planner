@@ -33,7 +33,7 @@ It reads the **exact account‑wide number Anthropic reports** (the same figure 
 
 - **Exact, account‑wide number.** Mirrors Anthropic's own server‑side aggregate across every surface (this machine, other machines, web) — not a local estimate.
 - **Pace engine.** For each limit it shows the *on‑pace target* (where a steady spender would be), your over/under delta, and a projected‑exhaustion time (*"on track to hit 100% by Thu 4pm"*).
-- **Weekly trend chart.** Your actual utilization curve plotted against the ideal pace diagonal — being above or below the line *is* being off or on schedule.
+- **Live stock-style chart.** Tick-by-tick weekly **and** 5-hour utilization on a zoomable timeline (`1H / 6H / 1D / 1W`), auto-scaled like a stock price, with a hover crosshair, gaps where you were away, and the ideal pace line in the weekly view.
 - **Weekly burn tracker.** How much of your weekly budget you've burned in the last **15 min / 30 min / 1 hour** (persisted across restarts).
 - **All the buckets.** Weekly (all models), the 5‑hour session window, and the Sonnet / Opus weekly caps when present.
 - **Built to disappear.** Translucent, frameless, always‑on‑top; **hover‑aware click‑through** (ghosts out so your clicks pass through to your editor, solidifies the instant you reach for it); drag anywhere; `Ctrl+Alt+U` to summon/hide; collapse to a tiny watch‑face.
