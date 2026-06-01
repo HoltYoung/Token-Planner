@@ -319,6 +319,7 @@ pub fn run() {
                     let mut history: Vec<(i64, f64)> = load_history("history.json");
                     let mut history5: Vec<(i64, f64)> = load_history("history5.json");
                     loop {
+                        let mut quick = false;
                         let snap = match read_access_token() {
                             Err(e) => stale_snapshot(&last_good, format!("token: {e}")),
                             Ok(tok) => match fetch_usage(&tok) {
@@ -366,11 +367,15 @@ pub fn run() {
                                     backoff = if backoff == 0 { 30 } else { (backoff * 2).min(600) };
                                     stale_snapshot(&last_good, "rate limited".into())
                                 }
+                                Err(FetchError::Overloaded) => {
+                                    quick = true;
+                                    stale_snapshot(&last_good, "Anthropic busy - retrying".into())
+                                }
                                 Err(e) => stale_snapshot(&last_good, format!("{e}")),
                             },
                         };
                         let _ = app.emit("usage", &snap);
-                        let nap = if backoff > 0 { backoff } else { POLL_SECS };
+                        let nap = if backoff > 0 { backoff } else if quick { 20 } else { POLL_SECS };
                         thread::sleep(Duration::from_secs(nap));
                     }
                 });

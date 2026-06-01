@@ -396,6 +396,10 @@ fn main() {
                 eprintln!("rate limited (429); backing off {backoff}s");
                 show_cached_or_note(o.json, o.color);
             }
+            Err(FetchError::Overloaded) => {
+                eprintln!("anthropic busy (5xx); retrying");
+                show_cached_or_note(o.json, o.color);
+            }
             Err(e) => {
                 eprintln!("fetch error: {e}");
                 show_cached_or_note(o.json, o.color);

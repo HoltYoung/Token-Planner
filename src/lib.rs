@@ -153,6 +153,8 @@ pub fn read_access_token() -> Result<String, String> {
 pub enum FetchError {
     /// 429 — back off and keep showing the last cached value.
     RateLimited,
+    /// 5xx (e.g. 529 Overloaded) — transient; retry soon, keep the last value.
+    Overloaded,
     /// 401 — token expired/invalid; opening Claude Code refreshes it.
     Unauthorized(String),
     Http(u16, String),
@@ -164,6 +166,7 @@ impl std::fmt::Display for FetchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FetchError::RateLimited => write!(f, "rate limited (429)"),
+            FetchError::Overloaded => write!(f, "service overloaded - retrying"),
             FetchError::Unauthorized(_) => write!(
                 f,
                 "unauthorized (401) — token may be expired; open Claude Code to refresh it"
@@ -216,6 +219,7 @@ pub fn fetch_usage(token: &str) -> Result<FetchResult, FetchError> {
         Err(ureq::Error::Status(401, r)) => {
             return Err(FetchError::Unauthorized(r.into_string().unwrap_or_default()))
         }
+        Err(ureq::Error::Status(s, _)) if s >= 500 => return Err(FetchError::Overloaded),
         Err(ureq::Error::Status(c, r)) => {
             return Err(FetchError::Http(c, r.into_string().unwrap_or_default()))
         }
