@@ -280,6 +280,38 @@ fn set_expanded(state: State<AppState>, window: WebviewWindow, expanded: bool) {
     }
 }
 
+/// Park the window at the top-right of the primary monitor.
+fn place_top_right(win: &WebviewWindow) {
+    if let Ok(Some(monitor)) = win.primary_monitor() {
+        let msize = monitor.size();
+        let mpos = monitor.position();
+        if let Ok(wsize) = win.outer_size() {
+            let margin = 16i32;
+            let x = mpos.x + msize.width as i32 - wsize.width as i32 - margin;
+            let y = mpos.y + margin;
+            let _ = win.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+}
+
+/// True if the window's center sits inside any currently-connected monitor.
+fn is_on_screen(win: &WebviewWindow) -> bool {
+    let (pos, size) = match (win.outer_position(), win.outer_size()) {
+        (Ok(p), Ok(s)) => (p, s),
+        _ => return true,
+    };
+    let cx = pos.x + size.width as i32 / 2;
+    let cy = pos.y + size.height as i32 / 2;
+    match win.available_monitors() {
+        Ok(monitors) => monitors.iter().any(|m| {
+            let mp = m.position();
+            let ms = m.size();
+            cx >= mp.x && cx < mp.x + ms.width as i32 && cy >= mp.y && cy < mp.y + ms.height as i32
+        }),
+        Err(_) => true,
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let expanded = Arc::new(AtomicBool::new(false));
@@ -298,16 +330,19 @@ pub fn run() {
             #[cfg(windows)]
             let _ = win.set_ignore_cursor_events(true);
 
-            // Park it in the top-right corner.
-            if let Ok(Some(monitor)) = win.primary_monitor() {
-                let msize = monitor.size();
-                let mpos = monitor.position();
-                if let Ok(wsize) = win.outer_size() {
-                    let margin = 16i32;
-                    let x = mpos.x + msize.width as i32 - wsize.width as i32 - margin;
-                    let y = mpos.y + margin;
-                    let _ = win.set_position(PhysicalPosition::new(x, y));
-                }
+            // Park it in the top-right corner of the primary monitor.
+            place_top_right(&win);
+
+            // Auto-recover: if the overlay ends up off every screen (e.g. the
+            // monitor it was on was unplugged), snap it back to the primary one.
+            {
+                let win = win.clone();
+                thread::spawn(move || loop {
+                    thread::sleep(Duration::from_secs(3));
+                    if !is_on_screen(&win) {
+                        place_top_right(&win);
+                    }
+                });
             }
 
             // Poll thread: fetch -> snapshot -> emit.
@@ -432,6 +467,9 @@ pub fn run() {
                                             let _ = w.hide();
                                         }
                                         _ => {
+                                            if !is_on_screen(&w) {
+                                                place_top_right(&w);
+                                            }
                                             let _ = w.show();
                                             let _ = w.set_focus();
                                         }
