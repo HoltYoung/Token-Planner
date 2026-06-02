@@ -1,7 +1,8 @@
 name: release
 
-# Build signed-less installers for macOS (arm64 + Intel) and Windows whenever a
-# version tag is pushed, and attach them to the GitHub Release for that tag.
+# Build installers for macOS (one universal .dmg covering Apple Silicon + Intel)
+# and Windows whenever a version tag is pushed, and attach them to that tag's
+# GitHub Release. Universal macOS avoids the (slow/deprecated) Intel runner.
 on:
   push:
     tags:
@@ -15,12 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest      # Apple Silicon
-            target: aarch64-apple-darwin
-          - platform: macos-13          # Intel
-            target: x86_64-apple-darwin
+          - platform: macos-latest
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin
           - platform: windows-latest
-            target: ""
+            rust_targets: ""
+            args: ""
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +29,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.rust_targets }}
 
       - name: Cache cargo
         uses: swatinem/rust-cache@v2
@@ -45,10 +46,10 @@ jobs:
           releaseBody: |
             Download the build for your platform below.
 
-            - **macOS** (`.dmg`): unsigned — first launch, right-click the app and choose **Open** (or `xattr -dr com.apple.quarantine "/Applications/Token Planner.app"`). Or use the one-line installer in the README to build from source (no Gatekeeper prompt).
+            - **macOS** (`.dmg`, universal — Apple Silicon + Intel): unsigned, so on first launch **right-click the app → Open** (or `xattr -dr com.apple.quarantine "/Applications/Token Planner.app"`). The one-line installer in the README builds from source and avoids this entirely.
             - **Windows** (`-setup.exe`): run the installer.
 
             Requires Claude Code installed and logged in on the machine.
           releaseDraft: false
           prerelease: false
-          args: ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+          args: ${{ matrix.args }}

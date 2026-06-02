@@ -1,6 +1,6 @@
 [package]
 name = "token-planner"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 description = "Ultimate observability for Claude Max/Pro usage — reads the exact account-wide usage number Anthropic reports and shows whether you're on schedule for the week."
 
