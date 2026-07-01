@@ -8,9 +8,10 @@
   :root {
     --accent: #43d17a;
     --accent-dim: #43d17a44;
-    --bg: rgba(18, 20, 26, 0.82);
+    --bg: rgba(18, 20, 26, 0.84);
     --fg: #e7e9ee;
     --muted: #8b909c;
+    --line: rgba(255,255,255,0.07);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -28,71 +29,140 @@
   .toggle {
     position: absolute; top: 6px; right: 8px; width: 18px; height: 18px;
     line-height: 16px; text-align: center; border: none; background: transparent;
-    color: var(--muted); font-size: 12px; cursor: pointer; border-radius: 4px; z-index: 5;
+    color: var(--muted); font-size: 13px; cursor: pointer; border-radius: 4px; z-index: 5;
   }
   .toggle:hover { background: rgba(255,255,255,0.08); color: var(--fg); }
   .pace.hot { color: #ff6b6b; } .pace.cool { color: #4aa3ff; } .pace.on { color: #43d17a; }
+  [hidden] { display: none !important; }
 
-  /* collapsed */
-  .collapsed .label { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); font-weight: 600; }
-  .collapsed .bignum { font-size: 30px; font-weight: 700; line-height: 1.05; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .collapsed .bignum .unit { font-size: 16px; font-weight: 600; opacity: 0.8; margin-left: 1px; }
-  .collapsed .subline { font-size: 11.5px; margin-top: 3px; font-weight: 600; }
-  .collapsed .subline2 { font-size: 11px; color: var(--muted); margin-top: 1px; }
-  .collapsed .subline2 b { color: var(--fg); font-weight: 600; }
+  .collapsed { display: grid; gap: 7px; padding-right: 12px; }
+  .mini {
+    display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: end;
+    padding-bottom: 7px; border-bottom: 1px solid var(--line);
+  }
+  .mini:last-child { border-bottom: none; padding-bottom: 0; }
+  .label {
+    font-size: 10px; letter-spacing: 1.35px; color: var(--muted); font-weight: 700;
+    text-transform: uppercase;
+  }
+  .bignum {
+    font-size: 29px; font-weight: 750; line-height: 1.02; color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .bignum .unit { font-size: 15px; font-weight: 650; opacity: 0.8; margin-left: 1px; }
+  .mini-meta { min-width: 0; }
+  .subline { font-size: 11.3px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .subline2 { font-size: 10.7px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .subline2 b { color: var(--fg); font-weight: 650; }
 
-  /* expanded */
-  .head { display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 10px; letter-spacing: 1.2px; color: var(--muted); font-weight: 700;
-    margin-bottom: 4px; padding-right: 22px; }
+  .expanded { padding-right: 2px; }
+  .head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10px; letter-spacing: 1.2px; color: var(--muted); font-weight: 750;
+    margin-bottom: 5px; padding-right: 22px;
+  }
   .head .muted { letter-spacing: 0; font-weight: 400; }
-  .hl { display: flex; align-items: baseline; gap: 8px; }
-  .hl .pct { font-size: 30px; font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .hl .pct .u { font-size: 16px; opacity: 0.8; }
-  .hl .status { font-size: 12px; font-weight: 700; }
-  .hlsub { font-size: 10.5px; color: var(--muted); margin: 2px 0 6px; }
-  .hlsub b { color: var(--fg); font-weight: 600; }
-  .tfbar { display: flex; gap: 4px; margin-bottom: 4px; }
-  .tfbtn { flex: 1; font-size: 10px; font-weight: 600; padding: 3px 0; text-align: center;
-    color: var(--muted); background: rgba(255,255,255,0.05); border: none; border-radius: 5px; cursor: pointer; }
+  .tfbar { display: flex; gap: 4px; margin: 3px 22px 8px 0; }
+  .tfbtn {
+    flex: 1; font-size: 10px; font-weight: 700; padding: 3px 0; text-align: center;
+    color: var(--muted); background: rgba(255,255,255,0.05); border: none;
+    border-radius: 5px; cursor: pointer;
+  }
   .tfbtn.active { color: #11141a; background: var(--accent); }
-  #chart { width: 100%; display: block; }
-  .stats2 { font-size: 10.5px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 14px; }
-  .stats2 b { color: var(--fg); font-weight: 600; }
-  .burn { font-size: 10.5px; color: var(--muted); margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); }
-  .burn b { color: var(--fg); font-weight: 600; }
-  .err { font-size: 10px; color: #ffb454; margin-top: 4px; }
-  .legend { display: flex; gap: 14px; margin-top: 4px; font-size: 10px; color: var(--muted); }
+  .section { padding-top: 8px; border-top: 1px solid var(--line); }
+  .section:first-of-type { border-top: none; padding-top: 0; }
+  .section-title {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10px; letter-spacing: 1.2px; color: var(--muted); font-weight: 750;
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .hl { display: flex; align-items: baseline; gap: 8px; min-height: 30px; }
+  .hl .pct {
+    font-size: 28px; font-weight: 750; line-height: 1; color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .hl .pct .u { font-size: 15px; opacity: 0.8; }
+  .hl .status { font-size: 12px; font-weight: 750; }
+  .hlsub { font-size: 10.5px; color: var(--muted); margin: 2px 0 5px; min-height: 14px; }
+  .hlsub b { color: var(--fg); font-weight: 650; }
+  .usage-chart { width: 100%; display: block; }
+  .legend {
+    display: flex; gap: 13px; margin-top: 4px; font-size: 10px; color: var(--muted);
+  }
   .lchip { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
   .lchip i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
   .lchip.off { opacity: 0.35; }
-  [hidden] { display: none !important; }
+  .stats2 {
+    font-size: 10.5px; color: var(--muted); margin-top: 5px;
+    display: flex; flex-wrap: wrap; gap: 2px 12px;
+  }
+  .stats2 b { color: var(--fg); font-weight: 650; }
+  .burn {
+    font-size: 10.5px; color: var(--muted); margin-top: 5px; padding-top: 5px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+  }
+  .burn b { color: var(--fg); font-weight: 650; }
+  .err { font-size: 10px; color: #ffb454; margin-top: 4px; }
 </style>
 </head>
 <body>
   <div class="widget" id="widget">
-    <button class="toggle" id="toggle" title="Expand / collapse">▾</button>
+    <button class="toggle" id="toggle" title="Expand / collapse">+</button>
 
     <div class="collapsed" id="collapsed">
-      <div class="label">WEEKLY</div>
-      <div class="bignum"><span id="wkpct">--</span><span class="unit">%</span></div>
-      <div class="subline"><span id="pacetext" class="pace">connecting…</span></div>
-      <div class="subline2">on-pace <b id="wkideal">--</b>% · 5h <b id="fhpct">--</b>%</div>
+      <div class="mini">
+        <div>
+          <div class="label">Claude</div>
+          <div class="bignum"><span id="cl_wkpct">--</span><span class="unit">%</span></div>
+        </div>
+        <div class="mini-meta">
+          <div class="subline"><span id="cl_pace" class="pace">connecting</span></div>
+          <div class="subline2">on-pace <b id="cl_ideal">--</b>% - 5h <b id="cl_fhpct">--</b>%</div>
+        </div>
+      </div>
+      <div class="mini">
+        <div>
+          <div class="label">Codex</div>
+          <div class="bignum"><span id="cx_wkpct">--</span><span class="unit">%</span></div>
+        </div>
+        <div class="mini-meta">
+          <div class="subline"><span id="cx_pace" class="pace">connecting</span></div>
+          <div class="subline2">5h <b id="cx_fhpct">--</b>% - resets <b id="cx_reset">--</b></div>
+        </div>
+      </div>
     </div>
 
     <div class="expanded" id="expanded" hidden>
       <div class="head"><span>TOKEN PLANNER</span><span class="muted" id="fetched"></span></div>
-      <div class="hl">
-        <span class="pct" id="hlpct">--<span class="u">%</span></span>
-        <span class="status pace" id="hlstatus"></span>
-      </div>
-      <div class="hlsub" id="hlsub"></div>
       <div class="tfbar" id="tfbar"></div>
-      <canvas id="chart" height="176"></canvas>
-      <div class="legend" id="legend"></div>
-      <div class="stats2" id="stats2"></div>
-      <div class="burn" id="burn"></div>
-      <div class="err" id="errline" hidden></div>
+
+      <section class="section">
+        <div class="section-title"><span>Claude</span><span id="cl_fetched"></span></div>
+        <div class="hl">
+          <span class="pct" id="hlpct">--<span class="u">%</span></span>
+          <span class="status pace" id="hlstatus"></span>
+        </div>
+        <div class="hlsub" id="hlsub"></div>
+        <canvas class="usage-chart" id="chart" height="126"></canvas>
+        <div class="legend" id="legend"></div>
+        <div class="stats2" id="stats2"></div>
+        <div class="burn" id="burn"></div>
+        <div class="err" id="errline" hidden></div>
+      </section>
+
+      <section class="section" style="margin-top:10px">
+        <div class="section-title"><span>Codex</span><span id="cx_fetched"></span></div>
+        <div class="hl">
+          <span class="pct" id="cx_hlpct">--<span class="u">%</span></span>
+          <span class="status pace" id="cx_hlstatus"></span>
+        </div>
+        <div class="hlsub" id="cx_hlsub"></div>
+        <canvas class="usage-chart" id="codexChart" height="126"></canvas>
+        <div class="legend" id="codexLegend"></div>
+        <div class="stats2" id="codexStats"></div>
+        <div class="burn" id="codexBurn"></div>
+        <div class="err" id="codexErrline" hidden></div>
+      </section>
     </div>
   </div>
 
@@ -104,50 +174,84 @@
   const ACCENT = { hot: "#ff6b6b", on: "#43d17a", cool: "#4aa3ff" };
   const PACE_WORD = { hot: "over pace", on: "on pace", cool: "under pace" };
   const TF = { "1H": 3600, "6H": 21600, "1D": 86400, "1W": 604800 };
-  const GAP = 240; // seconds; longer gaps mean the tool wasn't running
-
+  const GAP = 240;
   const FIVE_COLOR = "#c08cff";
-  let expanded = false, last = null, tf = "6H", crossX = null;
-  let showWk = true, show5h = true;
+
+  let expanded = false, tf = "6H";
+  let lastClaude = null, lastCodex = null;
+  const visible = {
+    claude: { wk: true, five: true },
+    codex: { wk: true, five: true },
+  };
+  const crossX = { claude: null, codex: null };
   const el = (id) => document.getElementById(id);
 
-  // drag (single press-hold anywhere except the toggle / timeframe buttons)
   el("widget").addEventListener("mousedown", (e) => {
     if (e.button !== 0) return;
-    if (e.target.closest("#toggle") || e.target.closest(".tfbtn")) return;
+    if (e.target.closest("#toggle") || e.target.closest(".tfbtn") || e.target.closest(".lchip")) return;
     getCurrentWindow().startDragging();
   });
 
   function applyExpanded() {
     el("collapsed").hidden = expanded;
     el("expanded").hidden = !expanded;
-    el("toggle").textContent = expanded ? "▴" : "▾";
+    el("toggle").textContent = expanded ? "-" : "+";
   }
+
   el("toggle").addEventListener("click", async (e) => {
     e.stopPropagation();
-    expanded = !expanded; applyExpanded();
+    expanded = !expanded;
+    applyExpanded();
     try { await invoke("set_expanded", { expanded }); } catch (_) {}
-    if (expanded && last) requestAnimationFrame(() => render(last));
+    requestAnimationFrame(renderAll);
   });
 
-  // timeframe buttons
   Object.keys(TF).forEach((k) => {
     const b = document.createElement("button");
     b.className = "tfbtn" + (k === tf ? " active" : "");
     b.textContent = k; b.dataset.tf = k;
     b.addEventListener("click", (e) => {
-      e.stopPropagation(); tf = k; crossX = null;
+      e.stopPropagation(); tf = k; crossX.claude = null; crossX.codex = null;
       [...el("tfbar").children].forEach((c) => c.classList.toggle("active", c.dataset.tf === tf));
-      if (last) render(last);
+      renderAll();
     });
     el("tfbar").appendChild(b);
   });
 
+  function bucket(s, key) { return ((s && s.buckets) || []).find((b) => b.key === key); }
+  function pct(v) { return v == null ? "--" : Math.round(v); }
   function weeklyStatus(s) {
-    const wk = (s.buckets || []).find((b) => b.key === "weekly");
-    return (wk && wk.status) || s.weekly_status || "on";
+    const wk = bucket(s, "weekly");
+    return (wk && wk.status) || (s && s.weekly_status) || "on";
   }
-  function accentFor(s) { return s.stale ? "#8b909c" : (ACCENT[weeklyStatus(s)] || ACCENT.on); }
+  function accentFor(s) { return !s || s.stale ? "#8b909c" : (ACCENT[weeklyStatus(s)] || ACCENT.on); }
+  function providerState(provider) { return provider === "codex" ? lastCodex : lastClaude; }
+  function providerChart(provider) { return provider === "codex" ? "codexChart" : "chart"; }
+  function providerLegend(provider) { return provider === "codex" ? "codexLegend" : "legend"; }
+
+  function setPace(id, status, text) {
+    const p = el(id);
+    p.className = "pace " + status;
+    p.textContent = text;
+  }
+
+  function renderCollapsed() {
+    const c = lastClaude, cw = bucket(c, "weekly"), cf = bucket(c, "five_hour");
+    const cUtil = cw ? cw.util : c && c.weekly_pct;
+    const cStatus = weeklyStatus(c);
+    el("cl_wkpct").textContent = pct(cUtil);
+    el("cl_ideal").textContent = cw ? pct(cw.ideal) : "--";
+    el("cl_fhpct").textContent = pct(cf ? cf.util : c && c.five_pct);
+    setPace("cl_pace", cStatus, c ? ((c.ok || cUtil != null) ? (PACE_WORD[cStatus] || "on pace") + (c.stale ? " (stale)" : "") : (c.error || "no data")) : "connecting");
+
+    const x = lastCodex, xw = bucket(x, "weekly"), xf = bucket(x, "five_hour");
+    const xUtil = xw ? xw.util : x && x.weekly_pct;
+    const xStatus = weeklyStatus(x);
+    el("cx_wkpct").textContent = pct(xUtil);
+    el("cx_fhpct").textContent = pct(xf ? xf.util : x && x.five_pct);
+    el("cx_reset").textContent = xf ? xf.resets_in : "--";
+    setPace("cx_pace", xStatus, x ? ((x.ok || xUtil != null) ? (PACE_WORD[xStatus] || "on pace") + (x.stale ? " (stale)" : "") : (x.error || "no data")) : "connecting");
+  }
 
   function fmtAxis(epoch, span) {
     const d = new Date(epoch * 1000);
@@ -155,26 +259,31 @@
     return d.toLocaleDateString([], { weekday: "short" });
   }
 
-  function drawChart(s) {
-    const cv = el("chart");
-    const W = cv.clientWidth || 340, H = 176, dpr = window.devicePixelRatio || 1;
+  function drawChart(provider) {
+    const s = providerState(provider);
+    const cv = el(providerChart(provider));
+    const W = cv.clientWidth || 360, H = Number(cv.getAttribute("height")) || 126, dpr = window.devicePixelRatio || 1;
     cv.width = W * dpr; cv.height = H * dpr;
     const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
     const x0 = 30, x1 = W - 8, y0 = 8, y1 = H - 16;
-    const now = s.now, span = TF[tf];
-    if (!now) { ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.textAlign = "center"; ctx.fillText("waiting for data…", W / 2, H / 2); return; }
-    const xMin = now - span, xMax = now;
+    if (!s || !s.now) {
+      ctx.fillStyle = "rgba(255,255,255,0.4)";
+      ctx.textAlign = "center";
+      ctx.fillText(s && s.error ? s.error : "waiting for data", W / 2, H / 2);
+      return;
+    }
+
+    const now = s.now, span = TF[tf], xMin = now - span, xMax = now;
     const xOf = (t) => x0 + ((t - xMin) / (xMax - xMin)) * (x1 - x0);
     const isWeek = tf === "1W";
     const col = accentFor(s);
-
+    const v = visible[provider];
     const clip = (arr) => (arr || []).filter((p) => p[0] >= xMin && p[0] <= xMax);
-    const ptsW = showWk ? clip(s.series) : [];
-    const pts5 = show5h ? clip(s.series5) : [];
+    const ptsW = v.wk ? clip(s.series) : [];
+    const pts5 = v.five ? clip(s.series5) : [];
 
-    // y scale — union of the enabled series (0-100 in the week view)
     let yLo, yHi;
     if (isWeek) { yLo = 0; yHi = 100; }
     else {
@@ -183,44 +292,39 @@
         let mn = Math.min(...vals), mx = Math.max(...vals);
         const pad = Math.max(1, (mx - mn) * 0.25);
         yLo = Math.max(0, Math.floor(mn - pad)); yHi = Math.min(100, Math.ceil(mx + pad));
-        if (yHi - yLo < 6) { const c = (yHi + yLo) / 2; yLo = Math.max(0, Math.round(c - 3)); yHi = Math.min(100, yLo + 6); }
+        if (yHi - yLo < 6) { const center = (yHi + yLo) / 2; yLo = Math.max(0, Math.round(center - 3)); yHi = Math.min(100, yLo + 6); }
       } else { yLo = 0; yHi = 10; }
     }
-    const yOf = (v) => y1 - ((v - yLo) / (yHi - yLo)) * (y1 - y0);
+    const yOf = (val) => y1 - ((val - yLo) / (yHi - yLo)) * (y1 - y0);
 
-    // gridlines + y labels
     ctx.font = "9px 'Segoe UI'"; ctx.textBaseline = "middle";
     for (let i = 0; i <= 4; i++) {
-      const v = yLo + (yHi - yLo) * (i / 4), y = yOf(v);
+      const val = yLo + (yHi - yLo) * (i / 4), y = yOf(val);
       ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       ctx.fillStyle = "rgba(255,255,255,0.32)"; ctx.textAlign = "right";
-      ctx.fillText(Math.round(v) + "%", x0 - 4, y);
+      ctx.fillText(Math.round(val) + "%", x0 - 4, y);
     }
-    // x labels
     ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.32)";
     for (let i = 0; i <= 3; i++) {
       const t = xMin + (xMax - xMin) * (i / 3);
       ctx.fillText(fmtAxis(t, span), Math.min(Math.max(xOf(t), x0 + 14), x1 - 14), H - 5);
     }
 
-    // 1W: ideal pace diagonal (weekly)
-    if (isWeek && showWk && s.weekly_window_start && s.weekly_reset) {
+    if (isWeek && v.wk && s.weekly_window_start && s.weekly_reset) {
       const ws = s.weekly_window_start, wr = s.weekly_reset;
       ctx.strokeStyle = "rgba(255,255,255,0.30)"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4;
       const paceY = (t) => yOf(((t - ws) / (wr - ws)) * 100);
       ctx.beginPath(); ctx.moveTo(xOf(Math.max(ws, xMin)), paceY(Math.max(ws, xMin)));
       ctx.lineTo(xOf(Math.min(wr, xMax)), paceY(Math.min(wr, xMax))); ctx.stroke(); ctx.setLineDash([]);
     }
-    // zoomed: faint break-even rate guide (weekly)
-    if (!isWeek && showWk && ptsW.length) {
-      const t0 = ptsW[0][0], v0 = ptsW[0][1];
-      const rise = ((xMax - t0) / 604800) * 100;
+
+    if (!isWeek && v.wk && ptsW.length) {
+      const t0 = ptsW[0][0], val0 = ptsW[0][1], rise = ((xMax - t0) / 604800) * 100;
       ctx.strokeStyle = "rgba(255,255,255,0.20)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(xOf(t0), yOf(v0)); ctx.lineTo(xOf(xMax), yOf(v0 + rise)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(xOf(t0), yOf(val0)); ctx.lineTo(xOf(xMax), yOf(val0 + rise)); ctx.stroke(); ctx.setLineDash([]);
     }
 
-    // stepped line with gaps, reused per series
     const drawSeries = (pts, color, width) => {
       if (!pts.length) return;
       ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round";
@@ -235,18 +339,17 @@
       const lp = pts[pts.length - 1];
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(xOf(lp[0]), yOf(lp[1]), 3, 0, Math.PI * 2); ctx.fill();
     };
-    drawSeries(pts5, FIVE_COLOR, 1.6);
+    drawSeries(pts5, FIVE_COLOR, 1.5);
     drawSeries(ptsW, col, 2);
 
     if (!ptsW.length && !pts5.length) {
       ctx.fillStyle = "rgba(255,255,255,0.4)"; ctx.textAlign = "center";
-      ctx.fillText("collecting ticks…", W / 2, (y0 + y1) / 2);
+      ctx.fillText("collecting ticks", W / 2, (y0 + y1) / 2);
     }
 
-    // crosshair tooltip (snaps to weekly if shown, else 5-hour)
     const cpts = ptsW.length ? ptsW : pts5;
-    if (crossX != null && cpts.length) {
-      const t = xMin + ((crossX - x0) / (x1 - x0)) * (xMax - xMin);
+    if (crossX[provider] != null && cpts.length) {
+      const t = xMin + ((crossX[provider] - x0) / (x1 - x0)) * (xMax - xMin);
       let near = cpts[0]; for (const p of cpts) if (Math.abs(p[0] - t) < Math.abs(near[0] - t)) near = p;
       const nx = xOf(near[0]), ny = yOf(near[1]);
       ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 1;
@@ -261,92 +364,106 @@
     }
   }
 
-  function renderLegend(s) {
-    const lg = el("legend"); lg.innerHTML = "";
-    const mk = (key, label, color, on) => {
+  function renderLegend(provider) {
+    const s = providerState(provider), lg = el(providerLegend(provider));
+    lg.innerHTML = "";
+    const make = (key, label, color, on) => {
       const c = document.createElement("span");
       c.className = "lchip" + (on ? "" : " off");
       c.innerHTML = '<i style="background:' + color + '"></i>' + label;
       c.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (key === "wk") showWk = !showWk; else show5h = !show5h;
-        renderLegend(last); drawChart(last);
+        if (key === "wk") visible[provider].wk = !visible[provider].wk;
+        else visible[provider].five = !visible[provider].five;
+        renderLegend(provider); drawChart(provider);
       });
       lg.appendChild(c);
     };
-    mk("wk", "Weekly", accentFor(s), showWk);
-    mk("5h", "5-hour", FIVE_COLOR, show5h);
+    make("wk", "Weekly", accentFor(s), visible[provider].wk);
+    make("5h", "5-hour", FIVE_COLOR, visible[provider].five);
   }
 
-  // crosshair interaction
-  const chart = el("chart");
-  chart.addEventListener("mousemove", (e) => {
-    const r = chart.getBoundingClientRect(); crossX = e.clientX - r.left;
-    if (last) requestAnimationFrame(() => drawChart(last));
-  });
-  chart.addEventListener("mouseleave", () => { crossX = null; if (last) drawChart(last); });
+  function renderProvider(provider) {
+    const s = providerState(provider);
+    const isCodex = provider === "codex";
+    const ids = isCodex
+      ? { fetched: "cx_fetched", pct: "cx_hlpct", status: "cx_hlstatus", sub: "cx_hlsub", stats: "codexStats", burn: "codexBurn", err: "codexErrline" }
+      : { fetched: "cl_fetched", pct: "hlpct", status: "hlstatus", sub: "hlsub", stats: "stats2", burn: "burn", err: "errline" };
+    const wk = bucket(s, "weekly"), fh = bucket(s, "five_hour");
+    const status = weeklyStatus(s), wkUtil = wk ? wk.util : s && s.weekly_pct;
 
-  function render(s) {
-    if (!s) return;
-    last = s;
-    const c = accentFor(s);
-    document.documentElement.style.setProperty("--accent", c);
-    document.documentElement.style.setProperty("--accent-dim", c + "44");
-
-    const buckets = s.buckets || [];
-    const wk = buckets.find((b) => b.key === "weekly");
-    const fh = buckets.find((b) => b.key === "five_hour");
-    const sn = buckets.find((b) => b.key === "sonnet");
-    const op = buckets.find((b) => b.key === "opus");
-    const status = weeklyStatus(s);
-    const wkUtil = wk ? wk.util : s.weekly_pct;
-
-    // collapsed
-    el("wkpct").textContent = wkUtil == null ? "--" : Math.round(wkUtil);
-    el("wkideal").textContent = wk ? Math.round(wk.ideal) : "--";
-    el("fhpct").textContent = (fh ? fh.util : s.five_pct) == null ? "--" : Math.round(fh ? fh.util : s.five_pct);
-    const pt = el("pacetext"); pt.className = "pace " + status;
-    pt.textContent = (wkUtil == null && !s.ok) ? (s.error || "no data") : (PACE_WORD[status] || "—") + (s.stale ? " (stale)" : "");
-
-    if (!expanded) return;
-
-    // headline
-    el("fetched").textContent = (s.stale ? "stale " : "") + (s.fetched || "");
-    el("hlpct").innerHTML = (wkUtil == null ? "--" : Math.round(wkUtil)) + '<span class="u">%</span>';
-    const hs = el("hlstatus"); hs.className = "status pace " + status;
+    el(ids.fetched).textContent = s ? ((s.stale ? "stale " : "") + (s.fetched || "")) : "";
+    el(ids.pct).innerHTML = pct(wkUtil) + '<span class="u">%</span>';
+    const hs = el(ids.status); hs.className = "status pace " + status;
     hs.textContent = wk ? ((status === "on" ? "on pace" : (wk.delta > 0 ? "+" : "") + Math.round(wk.delta) + "% " + PACE_WORD[status])) : "";
+
     if (wk) {
       const proj = "proj. end <b>" + Math.round(wk.projected) + "%</b>";
-      const exh = wk.exhaustion ? " · <b style='color:#ff6b6b'>100% " + wk.exhaustion + "</b>" : "";
-      el("hlsub").innerHTML = "on-pace <b>" + Math.round(wk.ideal) + "%</b> · " + proj + " · resets <b>" + wk.resets_in + "</b>" + exh;
-    } else { el("hlsub").textContent = ""; }
-
-    renderLegend(s);
-    drawChart(s);
-
-    // secondary stats
-    const parts = [];
-    if (fh) parts.push("5-hour <b>" + Math.round(fh.util) + "%</b> <span style='opacity:.7'>(" + fh.resets_in + ")</span>");
-    if (sn) parts.push("Sonnet <b>" + Math.round(sn.util) + "%</b>");
-    if (op) parts.push("Opus <b>" + Math.round(op.util) + "%</b>");
-    el("stats2").innerHTML = parts.map((p) => "<span>" + p + "</span>").join("");
-
-    // burn
-    const bn = s.burn;
-    if (bn && (bn.m15 != null || bn.m30 != null || bn.m60 != null)) {
-      const f = (v) => (v == null ? "…" : "+" + v.toFixed(1) + "%");
-      el("burn").innerHTML = "Burned — 15m <b>" + f(bn.m15) + "</b> · 30m <b>" + f(bn.m30) + "</b> · 1h <b>" + f(bn.m60) + "</b>";
+      const exh = wk.exhaustion ? " - <b style='color:#ff6b6b'>100% " + wk.exhaustion + "</b>" : "";
+      el(ids.sub).innerHTML = "on-pace <b>" + Math.round(wk.ideal) + "%</b> - " + proj + " - resets <b>" + wk.resets_in + "</b>" + exh;
     } else {
-      el("burn").innerHTML = "Burned — <span style='opacity:.7'>collecting…</span>";
+      el(ids.sub).textContent = s && s.error ? s.error : "waiting for data";
     }
 
-    const errEl = el("errline");
-    if (s.error) { errEl.hidden = false; errEl.textContent = s.error; } else { errEl.hidden = true; }
+    const parts = [];
+    if (fh) parts.push("5-hour <b>" + Math.round(fh.util) + "%</b> <span style='opacity:.7'>(" + fh.resets_in + ")</span>");
+    if (!isCodex) {
+      const sn = bucket(s, "sonnet"), op = bucket(s, "opus");
+      if (sn) parts.push("Sonnet <b>" + Math.round(sn.util) + "%</b>");
+      if (op) parts.push("Opus <b>" + Math.round(op.util) + "%</b>");
+    } else if (s) {
+      if (s.plan_type) parts.push("Plan <b>" + s.plan_type + "</b>");
+      if (s.credits) parts.push("Credits <b>" + (s.credits.balance || "0") + "</b>");
+      if (s.reset_credits != null) parts.push("Reset credits <b>" + s.reset_credits + "</b>");
+    }
+    el(ids.stats).innerHTML = parts.map((p) => "<span>" + p + "</span>").join("");
+
+    const bn = s && s.burn;
+    if (bn && (bn.m15 != null || bn.m30 != null || bn.m60 != null)) {
+      const f = (v) => (v == null ? "..." : "+" + v.toFixed(1) + "%");
+      el(ids.burn).innerHTML = "Burned - 15m <b>" + f(bn.m15) + "</b> - 30m <b>" + f(bn.m30) + "</b> - 1h <b>" + f(bn.m60) + "</b>";
+    } else {
+      el(ids.burn).innerHTML = "Burned - <span style='opacity:.7'>collecting</span>";
+    }
+
+    const errEl = el(ids.err);
+    if (s && s.error) { errEl.hidden = false; errEl.textContent = s.error; } else { errEl.hidden = true; }
+    renderLegend(provider);
+    drawChart(provider);
   }
 
-  listen("usage", (e) => render(e.payload));
-  window.addEventListener("resize", () => { if (expanded && last) render(last); });
+  function renderAll() {
+    const basis = (lastClaude && lastClaude.ok) ? lastClaude : (lastCodex || lastClaude);
+    const c = accentFor(basis);
+    document.documentElement.style.setProperty("--accent", c);
+    document.documentElement.style.setProperty("--accent-dim", c + "44");
+    renderCollapsed();
+    if (!expanded) return;
+    el("fetched").textContent = "Claude + Codex";
+    renderProvider("claude");
+    renderProvider("codex");
+  }
+
+  function setupChart(canvasId, provider) {
+    const chart = el(canvasId);
+    chart.addEventListener("mousemove", (e) => {
+      const r = chart.getBoundingClientRect();
+      crossX[provider] = e.clientX - r.left;
+      requestAnimationFrame(() => drawChart(provider));
+    });
+    chart.addEventListener("mouseleave", () => {
+      crossX[provider] = null;
+      drawChart(provider);
+    });
+  }
+
+  setupChart("chart", "claude");
+  setupChart("codexChart", "codex");
+  listen("usage", (e) => { lastClaude = e.payload; renderAll(); });
+  listen("codex_usage", (e) => { lastCodex = e.payload; renderAll(); });
+  window.addEventListener("resize", renderAll);
   applyExpanded();
+  renderAll();
 </script>
 </body>
 </html>

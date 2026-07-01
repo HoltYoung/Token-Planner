@@ -4,15 +4,18 @@
 //! snapshots to the webview, and manages overlay behavior (hover-aware
 //! ghosting, expand/collapse, a global toggle hotkey).
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use chrono::{Duration as ChronoDuration, Local, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Local, Utc};
 use serde::Serialize;
 use tauri::{Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
+use token_planner::codex::{
+    CodexClient, CodexCredits, CodexQuotaWindow, CodexRateLimit, CodexRateLimitsResult,
+};
 use token_planner::{
     compute_pace, fetch_usage, read_access_token, session_window, weekly_window, Bucket,
     FetchError, PaceStatus, Usage,
@@ -22,8 +25,8 @@ use token_planner::{
 /// backs off hard on 429.
 const POLL_SECS: u64 = 60;
 /// Collapsed / expanded logical window sizes.
-const COLLAPSED: (f64, f64) = (236.0, 104.0);
-const EXPANDED: (f64, f64) = (382.0, 476.0);
+const COLLAPSED: (f64, f64) = (252.0, 158.0);
+const EXPANDED: (f64, f64) = (404.0, 642.0);
 
 struct AppState {
     expanded: Arc<AtomicBool>,
@@ -71,6 +74,28 @@ struct Snapshot {
     weekly_window_start: Option<i64>,
     series: Vec<(i64, f64)>,
     series5: Vec<(i64, f64)>,
+}
+
+#[derive(Serialize, Clone, Default)]
+struct CodexSnapshot {
+    ok: bool,
+    error: Option<String>,
+    stale: bool,
+    fetched: String,
+    plan_type: Option<String>,
+    weekly_pct: Option<f64>,
+    weekly_status: Option<String>,
+    five_pct: Option<f64>,
+    buckets: Vec<BucketView>,
+    burn: Burn,
+    now: i64,
+    weekly_reset: Option<i64>,
+    weekly_window_start: Option<i64>,
+    series: Vec<(i64, f64)>,
+    series5: Vec<(i64, f64)>,
+    credits: Option<CodexCredits>,
+    reset_credits: Option<i64>,
+    reached: Option<String>,
 }
 
 fn status_str(s: PaceStatus) -> String {
@@ -171,6 +196,136 @@ fn build_snapshot(u: &Usage) -> Snapshot {
         weekly_window_start: None,
         series: Vec::new(),
         series5: Vec::new(),
+    }
+}
+
+fn codex_limit(r: &CodexRateLimitsResult) -> Option<&CodexRateLimit> {
+    r.rate_limits_by_limit_id
+        .get("codex")
+        .or(r.rate_limits.as_ref())
+        .or_else(|| r.rate_limits_by_limit_id.values().next())
+}
+
+fn codex_reset_rfc3339(w: &CodexQuotaWindow) -> Option<String> {
+    DateTime::<Utc>::from_timestamp(w.resets_at?, 0).map(|d| d.to_rfc3339())
+}
+
+fn codex_window_duration(w: &CodexQuotaWindow, fallback: ChronoDuration) -> ChronoDuration {
+    w.window_duration_mins
+        .map(ChronoDuration::minutes)
+        .unwrap_or(fallback)
+}
+
+fn codex_bucket(key: &str, label: &str, w: &CodexQuotaWindow, fallback: ChronoDuration) -> BucketView {
+    let b = Bucket {
+        utilization: w.used_percent,
+        resets_at: codex_reset_rfc3339(w),
+    };
+    bucket_view(key, label, &b, codex_window_duration(w, fallback))
+}
+
+fn codex_windows(limit: &CodexRateLimit) -> (Option<&CodexQuotaWindow>, Option<&CodexQuotaWindow>) {
+    let windows = [limit.primary.as_ref(), limit.secondary.as_ref()];
+    let mut weekly = None;
+    let mut five_hour = None;
+    for w in windows.into_iter().flatten() {
+        let mins = w.window_duration_mins.unwrap_or_default();
+        if mins >= 7 * 24 * 60 {
+            weekly = Some(w);
+        } else if five_hour.is_none() {
+            five_hour = Some(w);
+        }
+    }
+    if weekly.is_none() {
+        weekly = limit.secondary.as_ref();
+    }
+    if five_hour.is_none() {
+        five_hour = limit.primary.as_ref();
+    }
+    (weekly, five_hour)
+}
+
+fn build_codex_snapshot(r: &CodexRateLimitsResult) -> CodexSnapshot {
+    let mut s = CodexSnapshot {
+        ok: true,
+        fetched: Local::now().format("%H:%M:%S").to_string(),
+        reset_credits: r
+            .rate_limit_reset_credits
+            .as_ref()
+            .and_then(|c| c.available_count),
+        ..Default::default()
+    };
+
+    let Some(limit) = codex_limit(r) else {
+        s.ok = false;
+        s.error = Some("no Codex rate-limit bucket returned".to_string());
+        return s;
+    };
+
+    s.plan_type = limit.plan_type.clone();
+    s.credits = limit.credits.clone();
+    s.reached = limit.rate_limit_reached_type.clone();
+
+    let (weekly, five_hour) = codex_windows(limit);
+    if let Some(w) = weekly {
+        let view = codex_bucket("weekly", "Weekly", w, weekly_window());
+        s.weekly_pct = Some(view.util);
+        s.weekly_status = Some(view.status.clone());
+        if let Some(reset) = w.resets_at {
+            let duration = codex_window_duration(w, weekly_window());
+            s.weekly_reset = Some(reset);
+            s.weekly_window_start = Some(reset - duration.num_seconds());
+        }
+        s.buckets.push(view);
+    }
+    if let Some(w) = five_hour {
+        let view = codex_bucket("five_hour", "5-hour", w, session_window());
+        s.five_pct = Some(view.util);
+        s.buckets.push(view);
+    }
+
+    s
+}
+
+fn stale_codex_snapshot(last: &Option<CodexSnapshot>, err: String) -> CodexSnapshot {
+    match last {
+        Some(s) => {
+            let mut s = s.clone();
+            s.stale = true;
+            s.error = Some(err);
+            s
+        }
+        None => CodexSnapshot {
+            ok: false,
+            error: Some(err),
+            stale: true,
+            fetched: Local::now().format("%H:%M:%S").to_string(),
+            ..Default::default()
+        },
+    }
+}
+
+fn fetch_codex_rate_limits(
+    client: &mut Option<CodexClient>,
+) -> Result<CodexRateLimitsResult, String> {
+    if client.is_none() {
+        *client = Some(CodexClient::connect().map_err(|e| e.to_string())?);
+    }
+
+    let first = client
+        .as_mut()
+        .expect("client initialized above")
+        .read_rate_limits();
+    match first {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            *client = None;
+            let mut fresh = CodexClient::connect()
+                .map_err(|connect_err| format!("{e}; reconnect failed: {connect_err}"))?;
+            let r = fresh.read_rate_limits().map_err(|read_err| read_err.to_string())?;
+            *client = Some(fresh);
+            Ok(r)
+        }
     }
 }
 
@@ -412,6 +567,54 @@ pub fn run() {
                         let _ = app.emit("usage", &snap);
                         let nap = if backoff > 0 { backoff } else if quick { 20 } else { POLL_SECS };
                         thread::sleep(Duration::from_secs(nap));
+                    }
+                });
+            }
+
+            // Codex poll thread: use the documented app-server account API.
+            {
+                let app = app.handle().clone();
+                thread::spawn(move || {
+                    let mut client: Option<CodexClient> = None;
+                    let mut last_good: Option<CodexSnapshot> = None;
+                    let mut history: Vec<(i64, f64)> = load_history("codex_history.json");
+                    let mut history5: Vec<(i64, f64)> = load_history("codex_history5.json");
+                    loop {
+                        let snap = match fetch_codex_rate_limits(&mut client) {
+                            Ok(rate_limits) => {
+                                let mut s = build_codex_snapshot(&rate_limits);
+                                let now = Utc::now().timestamp();
+                                s.now = now;
+                                if let Some(wk) = s.weekly_pct {
+                                    history.push((now, wk));
+                                    let cutoff = now - 7 * 86_400;
+                                    history.retain(|(t, _)| *t >= cutoff);
+                                    if history.len() > 4000 {
+                                        let drop = history.len() - 4000;
+                                        history.drain(0..drop);
+                                    }
+                                    save_history("codex_history.json", &history);
+                                    s.burn = compute_burn(&history, now, wk);
+                                    s.series = build_series(&history, now);
+                                }
+                                if let Some(fv) = s.five_pct {
+                                    history5.push((now, fv));
+                                    let cutoff = now - 7 * 86_400;
+                                    history5.retain(|(t, _)| *t >= cutoff);
+                                    if history5.len() > 4000 {
+                                        let drop = history5.len() - 4000;
+                                        history5.drain(0..drop);
+                                    }
+                                    save_history("codex_history5.json", &history5);
+                                    s.series5 = build_series(&history5, now);
+                                }
+                                last_good = Some(s.clone());
+                                s
+                            }
+                            Err(e) => stale_codex_snapshot(&last_good, e),
+                        };
+                        let _ = app.emit("codex_usage", &snap);
+                        thread::sleep(Duration::from_secs(POLL_SECS));
                     }
                 });
             }

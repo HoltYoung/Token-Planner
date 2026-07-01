@@ -21,6 +21,8 @@ use std::path::PathBuf;
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
+pub mod codex;
+
 /// Default API host. Overridable via `ANTHROPIC_BASE_URL` for testing/self-host.
 pub const DEFAULT_BASE: &str = "https://api.anthropic.com";
 /// User-Agent we present. Kept as the Claude Code UA on purpose (courtesy + avoids
@@ -108,7 +110,12 @@ fn parse_token(s: &str) -> Option<String> {
 #[cfg(target_os = "macos")]
 fn read_token_macos_keychain() -> Option<String> {
     let out = std::process::Command::new("security")
-        .args(["find-generic-password", "-s", "Claude Code-credentials", "-w"])
+        .args([
+            "find-generic-password",
+            "-s",
+            "Claude Code-credentials",
+            "-w",
+        ])
         .output()
         .ok()?;
     if !out.status.success() {
@@ -217,7 +224,9 @@ pub fn fetch_usage(token: &str) -> Result<FetchResult, FetchError> {
             .map_err(|e| FetchError::Transport(e.to_string()))?,
         Err(ureq::Error::Status(429, _)) => return Err(FetchError::RateLimited),
         Err(ureq::Error::Status(401, r)) => {
-            return Err(FetchError::Unauthorized(r.into_string().unwrap_or_default()))
+            return Err(FetchError::Unauthorized(
+                r.into_string().unwrap_or_default(),
+            ))
         }
         Err(ureq::Error::Status(s, _)) if s >= 500 => return Err(FetchError::Overloaded),
         Err(ureq::Error::Status(c, r)) => {
@@ -226,8 +235,7 @@ pub fn fetch_usage(token: &str) -> Result<FetchResult, FetchError> {
         Err(e) => return Err(FetchError::Transport(e.to_string())),
     };
 
-    let usage: Usage =
-        serde_json::from_str(&body).map_err(|e| FetchError::Parse(e.to_string()))?;
+    let usage: Usage = serde_json::from_str(&body).map_err(|e| FetchError::Parse(e.to_string()))?;
     Ok(FetchResult { usage, raw: body })
 }
 
