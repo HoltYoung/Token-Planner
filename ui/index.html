@@ -85,7 +85,7 @@
   .hl .status { font-size: 12px; font-weight: 750; }
   .hlsub { font-size: 10.5px; color: var(--muted); margin: 2px 0 5px; min-height: 14px; }
   .hlsub b { color: var(--fg); font-weight: 650; }
-  .usage-chart { width: 100%; display: block; }
+  .usage-chart { width: 100%; height: 126px; display: block; }
   .legend {
     display: flex; gap: 13px; margin-top: 4px; font-size: 10px; color: var(--muted);
   }
@@ -176,6 +176,7 @@
   const TF = { "1H": 3600, "6H": 21600, "1D": 86400, "1W": 604800 };
   const GAP = 240;
   const FIVE_COLOR = "#c08cff";
+  const CHART_HEIGHT = 126;
 
   let expanded = false, tf = "6H";
   let lastClaude = null, lastCodex = null;
@@ -262,8 +263,12 @@
   function drawChart(provider) {
     const s = providerState(provider);
     const cv = el(providerChart(provider));
-    const W = cv.clientWidth || 360, H = Number(cv.getAttribute("height")) || 126, dpr = window.devicePixelRatio || 1;
-    cv.width = W * dpr; cv.height = H * dpr;
+    const W = Math.max(1, Math.round(cv.clientWidth || 360));
+    const H = CHART_HEIGHT;
+    const dpr = window.devicePixelRatio || 1;
+    cv.style.height = H + "px";
+    cv.width = Math.max(1, Math.round(W * dpr));
+    cv.height = Math.max(1, Math.round(H * dpr));
     const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
