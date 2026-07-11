@@ -39,10 +39,10 @@ fi
 
 # --- Source ---
 if [ -d "$DIR/.git" ]; then
-  say "Updating source in $DIR…"
+  say "Updating source in ${DIR}…"
   git -C "$DIR" pull --ff-only
 else
-  say "Cloning into $DIR…"
+  say "Cloning into ${DIR}…"
   git clone --depth 1 "$REPO" "$DIR"
 fi
 cd "$DIR"
