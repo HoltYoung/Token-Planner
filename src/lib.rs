@@ -21,7 +21,9 @@ use std::path::PathBuf;
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 
+pub mod antigravity;
 pub mod codex;
+pub mod status;
 
 /// Default API host. Overridable via `ANTHROPIC_BASE_URL` for testing/self-host.
 pub const DEFAULT_BASE: &str = "https://api.anthropic.com";

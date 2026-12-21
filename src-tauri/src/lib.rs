@@ -5,14 +5,14 @@
 //! ghosting, expand/collapse, a global toggle hotkey).
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 use chrono::{DateTime, Duration as ChronoDuration, Local, Utc};
 use serde::Serialize;
-use tauri::{Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State, WebviewWindow};
 use token_planner::codex::{
     CodexClient, CodexCredits, CodexQuotaWindow, CodexRateLimit, CodexRateLimitsResult,
 };
@@ -25,7 +25,12 @@ use token_planner::{
 /// backs off hard on 429.
 const POLL_SECS: u64 = 60;
 /// Collapsed / expanded logical window sizes.
+/// Linux system fonts run wider than Segoe UI / SF, so the collapsed face gets
+/// a little more room there to keep its sub-lines from being cut off.
+#[cfg(not(target_os = "linux"))]
 const COLLAPSED: (f64, f64) = (252.0, 158.0);
+#[cfg(target_os = "linux")]
+const COLLAPSED: (f64, f64) = (280.0, 158.0);
 const EXPANDED: (f64, f64) = (404.0, 642.0);
 
 struct AppState {
@@ -416,6 +421,26 @@ fn compute_burn(history: &[(i64, f64)], now: i64, current: f64) -> Burn {
     }
 }
 
+/// Resize the overlay to an exact logical size.
+///
+/// GTK sizes a *non-resizable* window from its content's own size request and
+/// ignores the size we ask for (the collapsed face came out 200px tall instead
+/// of 158px). So on Linux the window is technically resizable and is pinned to
+/// the wanted size with matching min/max constraints instead.
+fn apply_size(window: &WebviewWindow, (w, h): (f64, f64)) {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window.set_min_size(None::<LogicalSize<f64>>);
+        let _ = window.set_max_size(None::<LogicalSize<f64>>);
+    }
+    let _ = window.set_size(LogicalSize::new(w, h));
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window.set_min_size(Some(LogicalSize::new(w, h)));
+        let _ = window.set_max_size(Some(LogicalSize::new(w, h)));
+    }
+}
+
 #[tauri::command]
 fn set_expanded(state: State<AppState>, window: WebviewWindow, expanded: bool) {
     state.expanded.store(expanded, Ordering::Relaxed);
@@ -424,7 +449,7 @@ fn set_expanded(state: State<AppState>, window: WebviewWindow, expanded: bool) {
     let cur_pos = window.outer_position().ok();
     let cur_size = window.outer_size().ok();
     let scale = window.scale_factor().unwrap_or(1.0);
-    let _ = window.set_size(LogicalSize::new(w, h));
+    apply_size(&window, (w, h));
     if let (Some(pos), Some(sz)) = (cur_pos, cur_size) {
         let new_w_phys = (w * scale).round() as i32;
         let right = pos.x + sz.width as i32;
@@ -467,11 +492,78 @@ fn is_on_screen(win: &WebviewWindow) -> bool {
     }
 }
 
+/// Show the overlay (re-parking it if it drifted off every screen).
+fn show_overlay(w: &WebviewWindow) {
+    if !is_on_screen(w) {
+        place_top_right(w);
+    }
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
+/// Flip overlay visibility. Debounced, because on Linux the same key press can
+/// arrive twice: once from the in-app global shortcut and once from a desktop
+/// shortcut that runs `app --toggle`.
+fn toggle_overlay(app: &AppHandle) {
+    static LAST_MS: AtomicI64 = AtomicI64::new(0);
+    let now = Utc::now().timestamp_millis();
+    if now - LAST_MS.swap(now, Ordering::Relaxed) < 400 {
+        return;
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        match w.is_visible() {
+            Ok(true) => {
+                let _ = w.hide();
+            }
+            _ => show_overlay(&w),
+        }
+    }
+}
+
+/// Act on the command line of a second launch (`app --toggle|--show|--hide`),
+/// forwarded to the already-running overlay by the single-instance plugin.
+fn handle_cli(app: &AppHandle, args: &[String]) {
+    let has = |flag: &str| args.iter().skip(1).any(|a| a == flag);
+    if has("--toggle") {
+        toggle_overlay(app);
+    } else if has("--hide") {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.hide();
+        }
+    } else if let Some(w) = app.get_webview_window("main") {
+        show_overlay(&w);
+    }
+}
+
+/// Wayland gives ordinary windows no way to stay on top, choose their own
+/// position, or grab a global hotkey — everything an overlay is made of. On a
+/// Wayland session we therefore run through XWayland, where all three work.
+/// Opt out with `TOKPLAN_NATIVE_WAYLAND=1` (or by setting `GDK_BACKEND`).
+#[cfg(target_os = "linux")]
+fn prefer_x11_on_wayland() {
+    use std::env;
+    let set = |k: &str| env::var_os(k).is_some_and(|v| !v.is_empty());
+    let wayland = set("WAYLAND_DISPLAY")
+        || env::var("XDG_SESSION_TYPE").is_ok_and(|v| v == "wayland");
+    if wayland && set("DISPLAY") && !set("GDK_BACKEND") && !set("TOKPLAN_NATIVE_WAYLAND") {
+        env::set_var("GDK_BACKEND", "x11");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Must happen before GTK initializes (i.e. before the Tauri builder runs).
+    #[cfg(target_os = "linux")]
+    prefer_x11_on_wayland();
+
     let expanded = Arc::new(AtomicBool::new(false));
 
     tauri::Builder::default()
+        // Keep this first: a second launch hands its arguments to the running
+        // overlay and exits, so `app --toggle` works as a hotkey command.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            handle_cli(app, &args);
+        }))
         .manage(AppState {
             expanded: expanded.clone(),
         })
@@ -484,6 +576,13 @@ pub fn run() {
             // interactive so the overlay remains clickable/draggable.
             #[cfg(windows)]
             let _ = win.set_ignore_cursor_events(true);
+
+            // Linux: see `apply_size` — re-apply the collapsed size the GTK way.
+            #[cfg(target_os = "linux")]
+            {
+                let _ = win.set_resizable(true);
+                apply_size(&win, COLLAPSED);
+            }
 
             // Park it in the top-right corner of the primary monitor.
             place_top_right(&win);
@@ -652,7 +751,9 @@ pub fn run() {
                 });
             }
 
-            // Global hotkey: Ctrl+Alt+U toggles overlay visibility.
+            // Global hotkey: Ctrl+Alt+U toggles overlay visibility. Registration
+            // can fail (key already taken, or no key grabbing on this session);
+            // that must not stop the overlay — `app --toggle` still works.
             #[cfg(desktop)]
             {
                 use tauri_plugin_global_shortcut::{
@@ -664,25 +765,14 @@ pub fn run() {
                     tauri_plugin_global_shortcut::Builder::new()
                         .with_handler(move |app, sc, event| {
                             if sc == &toggle_h && event.state() == ShortcutState::Pressed {
-                                if let Some(w) = app.get_webview_window("main") {
-                                    match w.is_visible() {
-                                        Ok(true) => {
-                                            let _ = w.hide();
-                                        }
-                                        _ => {
-                                            if !is_on_screen(&w) {
-                                                place_top_right(&w);
-                                            }
-                                            let _ = w.show();
-                                            let _ = w.set_focus();
-                                        }
-                                    }
-                                }
+                                toggle_overlay(app);
                             }
                         })
                         .build(),
                 )?;
-                app.global_shortcut().register(toggle)?;
+                if let Err(e) = app.global_shortcut().register(toggle) {
+                    eprintln!("token-planner: could not register Ctrl+Alt+U ({e}); use `--toggle` instead");
+                }
             }
 
             Ok(())

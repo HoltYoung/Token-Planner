@@ -189,7 +189,7 @@ impl Drop for CodexClient {
 
 fn codex_command() -> Result<Command, CodexError> {
     let bin = find_codex_bin()
-        .ok_or_else(|| CodexError::Io("codex executable not found on PATH".to_string()))?;
+        .ok_or_else(|| CodexError::Io("codex executable not found (set CODEX_BIN)".to_string()))?;
     let mut cmd = Command::new(bin);
     cmd.arg("app-server");
     #[cfg(windows)]
@@ -224,6 +224,27 @@ fn find_codex_bin() -> Option<PathBuf> {
                 if p.is_file() {
                     return Some(p);
                 }
+            }
+        }
+    }
+
+    // Apps started from a desktop launcher or at login get a minimal PATH, and
+    // the ChatGPT/Codex desktop package ships its own copy outside PATH.
+    #[cfg(unix)]
+    {
+        let home = env::var("HOME").unwrap_or_default();
+        let fallbacks = [
+            format!("{home}/.local/bin/codex"),
+            format!("{home}/.npm-global/bin/codex"),
+            format!("{home}/.bun/bin/codex"),
+            "/usr/local/bin/codex".to_string(),
+            "/opt/homebrew/bin/codex".to_string(),
+            "/usr/lib/chatgpt/resources/codex".to_string(),
+        ];
+        for f in fallbacks {
+            let p = PathBuf::from(f);
+            if p.is_file() {
+                return Some(p);
             }
         }
     }

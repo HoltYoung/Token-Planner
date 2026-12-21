@@ -1,0 +1,8 @@
+{
+  "uuid": "token-planner@holtyoung.github.io",
+  "name": "Token Planner",
+  "description": "Claude and Codex plan usage in the top bar: weekly percentage with a pace ring, and a detail card on hover (pace, projection, resets, burn rate).",
+  "url": "https://github.com/HoltYoung/Token-Planner",
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "version": 1
+}

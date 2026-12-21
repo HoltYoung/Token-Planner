@@ -1,0 +1,61 @@
+/* Token Planner — top bar indicator + detail card */
+
+.tp-panel { spacing: 11px; }
+.tp-panel-group { spacing: 5px; }
+.tp-panel-ring { width: 14px; height: 14px; }
+.tp-panel-label { font-feature-settings: "tnum"; }
+.tp-panel-off { color: rgba(255, 255, 255, 0.55); }
+
+/* Hover card (the pinned menu reuses .tp-content inside a normal popup). */
+.tp-card {
+  background-color: rgba(24, 25, 31, 0.97);
+  color: #e9ebf0;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.tp-content { spacing: 12px; width: 400px; }
+
+.tp-head { spacing: 8px; }
+.tp-head-title { font-size: 0.78em; font-weight: 800; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.50); }
+.tp-head-time { font-size: 0.82em; color: rgba(255, 255, 255, 0.50); }
+
+.tp-provider { spacing: 6px; }
+.tp-divider { height: 1px; background-color: rgba(255, 255, 255, 0.09); }
+
+.tp-dot { width: 9px; height: 9px; border-radius: 99px; margin-right: 7px; }
+.tp-name { font-weight: 800; font-size: 1.02em; }
+.tp-plan {
+  font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.62);
+  background-color: rgba(255, 255, 255, 0.09);
+  border-radius: 99px; padding: 1px 7px; margin-left: 7px;
+}
+.tp-pill { font-size: 0.80em; font-weight: 800; border-radius: 99px; padding: 2px 9px; }
+.tp-pill-hot { color: #ff7b7b; background-color: rgba(255, 107, 107, 0.16); }
+.tp-pill-warn { color: #ffb454; background-color: rgba(255, 180, 84, 0.16); }
+.tp-pill-on { color: #55dd8a; background-color: rgba(67, 209, 122, 0.15); }
+.tp-pill-cool { color: #62b0ff; background-color: rgba(74, 163, 255, 0.16); }
+
+.tp-big { font-size: 2.05em; font-weight: 800; font-feature-settings: "tnum"; }
+.tp-big-unit { font-size: 1.05em; font-weight: 700; color: rgba(255, 255, 255, 0.55); padding-bottom: 5px; margin-left: 2px; }
+.tp-big-side { margin-left: 12px; padding-bottom: 4px; }
+.tp-hot { color: #ff7b7b; }
+.tp-warn { color: #ffb454; }
+.tp-on { color: #55dd8a; }
+.tp-cool { color: #62b0ff; }
+
+.tp-line { font-size: 0.88em; color: rgba(255, 255, 255, 0.62); }
+.tp-alert { font-size: 0.88em; font-weight: 700; color: #ffb454; }
+.tp-bar { height: 8px; }
+.tp-spark { height: 34px; margin-top: 2px; }
+
+.tp-sub { spacing: 8px; }
+.tp-sub-label { font-size: 0.88em; color: rgba(255, 255, 255, 0.78); width: 130px; }
+.tp-sub-bar { height: 5px; }
+.tp-sub-pct { font-size: 0.88em; font-weight: 700; font-feature-settings: "tnum"; width: 38px; text-align: right; }
+.tp-sub-reset { font-size: 0.80em; color: rgba(255, 255, 255, 0.50); width: 62px; text-align: right; }
+
+/* Inside the regular popup menu the theme already draws the background. */
+.tp-menu-item { padding: 8px 6px 2px 6px; }
