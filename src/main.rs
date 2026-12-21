@@ -18,6 +18,8 @@ struct Opts {
     watch: bool,
     interval: u64,
     json: bool,
+    status: bool,
+    only: Vec<String>,
     color: bool,
     help: bool,
 }
@@ -27,6 +29,8 @@ fn parse_opts() -> Opts {
         watch: false,
         interval: 120,
         json: false,
+        status: false,
+        only: Vec::new(),
         color: std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none(),
         help: false,
     };
@@ -35,6 +39,16 @@ fn parse_opts() -> Opts {
         match a.as_str() {
             "--watch" | "-w" => o.watch = true,
             "--json" => o.json = true,
+            "--status" => o.status = true,
+            "--only" => {
+                if let Some(v) = args.next() {
+                    o.only = v
+                        .split(',')
+                        .map(|s| s.trim().to_lowercase())
+                        .filter(|s| !s.is_empty())
+                        .collect();
+                }
+            }
             "--no-color" => o.color = false,
             "--interval" | "-i" => {
                 if let Some(v) = args.next() {
@@ -327,11 +341,16 @@ fn print_help() {
     println!(
         "tokplan — Token Planner: live Claude usage + pacing\n\n\
          USAGE:\n  \
-         tokplan [--watch] [--interval SECS] [--json] [--no-color]\n\n\
+         tokplan [--watch] [--interval SECS] [--json] [--status [--only LIST]] [--no-color]\n\n\
          OPTIONS:\n  \
          -w, --watch           Refresh continuously (live dashboard)\n  \
          -i, --interval SECS   Poll interval in watch mode (default 120, min 30)\n  \
          --json                Print the raw usage JSON and exit\n  \
+         --status              Print Claude, Codex and Antigravity usage with pacing\n  \
+         \x20                     as one JSON document (what the GNOME top-bar\n  \
+         \x20                     indicator reads)\n  \
+         --only LIST           With --status: only these trackers, comma-separated\n  \
+         \x20                     (claude,codex,antigravity)\n  \
          --no-color            Disable ANSI color\n  \
          -h, --help            Show this help\n\n\
          ENV:\n  \
@@ -355,6 +374,11 @@ fn main() {
     let o = parse_opts();
     if o.help {
         print_help();
+        return;
+    }
+    if o.status {
+        let st = token_planner::status::collect(&o.only);
+        println!("{}", serde_json::to_string(&st).unwrap_or_else(|_| "{}".into()));
         return;
     }
 
