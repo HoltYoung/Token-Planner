@@ -112,10 +112,13 @@ if [ "$INDICATOR" = 1 ]; then
   say "Installing the top-bar indicator…"
   mkdir -p "$EXT_DIR"
   cp -f "$DIR/gnome-extension/$EXT_UUID/"* "$EXT_DIR/"
-  # Reload it if this is an update; a brand-new extension is only picked up by
-  # GNOME at the next login, so fall back to switching it on for then.
-  gnome-extensions disable "$EXT_UUID" >/dev/null 2>&1 || true
-  if ! gnome-extensions enable "$EXT_UUID" >/dev/null 2>&1; then
+  if gnome-extensions info "$EXT_UUID" >/dev/null 2>&1; then
+    # Already known to GNOME (an update): switch it off and on to reload it.
+    gnome-extensions disable "$EXT_UUID" >/dev/null 2>&1 || true
+    gnome-extensions enable "$EXT_UUID" >/dev/null 2>&1 || true
+  else
+    # Brand new: GNOME only discovers extensions at login, so switch it on
+    # for the next one.
     RELOGIN=1
     LIST="$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || echo "@as []")"
     case "$LIST" in
